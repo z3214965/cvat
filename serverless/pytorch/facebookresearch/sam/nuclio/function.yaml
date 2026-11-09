@@ -7,13 +7,14 @@ metadata:
   namespace: cvat
   annotations:
     name: sam1
-    version: 2
+    version: 1
     type: interactor
     spec:
     min_pos_points: 0
     min_neg_points: 0
     startswith_box_optional: true
-    animated_gif: https://raw.githubusercontent.com/cvat-ai/cvat/develop/site/content/en/images/hrnet_example.gif
+    # animated_gif: https://raw.githubusercontent.com/cvat-ai/cvat/develop/site/content/en/images/hrnet_example.gif
+    animated_gif: http://47.96.137.124:4200/diludata/3dtiles/hrnet_example.gif
     help_message: 该交互工具支持通过至少一个正向点和任意数量负向点，生成物体的掩码
 
 spec:

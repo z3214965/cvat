@@ -47,53 +47,11 @@ git merge dev
 # 推送到你自己的远程 main（完成全部同步）
 git push origin main
 
---------------------废弃-----------------------------------
-
-docker save almalinux:10.1 > almalinux_10.1.tar
-docker load --input almalinux_10.1.tar
-docker run -d --privileged --name cvat \
-  -p 4414:8080 \
-  -v /dlService/project/cvat:/cvat \
-  -v /etc/localtime:/etc/localtime:ro \
-  -v /var/run/docker.sock:/var/run/docker.sock \
-  almalinux:10.1 tail -f /dev/null
-
-docker build -f Dockerfile.ui -t cvat/ui:v20260527 .
-docker save cvat/ui:v20260527 > cvat_ui_v20260527.tar
-docker load --input cvat_ui_v20260527.tar
-
-docker save gcr.io/iguazio/python:3.10 > gcr.io_iguazio_python_3.10.tar
-docker load --input gcr.io_iguazio_python_3.10.tar
-
----------------------废弃----------------------------------
-
-dnf install zip unzip -y
-
-unzip cvat.zip -d cvat
-
-export CVAT_HOST=39.105.209.194
-export CVAT_HOST=192.168.1.17
-export CVAT_HOST=47.96.137.124
-export CVAT_POSTGRES_PASSWORD=diorszhang1987.
-
-CVAT_VERSION=v2.64.0 docker-compose up -d  /  docker-compose down -v
-
-CVAT_VERSION=v2.64.0 docker-compose -f docker-compose.yml -f docker-compose.external_db.yml up -d /  docker-compose -f docker-compose.yml -f docker-compose.external_db.yml down -v
-
-docker exec -it cvat_server bash -ic 'python3 ~/manage.py createsuperuser'
-admin/superuser123456789
-temp01/Qazwsx123edc
-
-
-http://192.168.1.17:8080  /  http://39.105.209.194:4414
-
-
-
 ----------------------------------------------------------------
 docker pull alpine:3.20
 docker tag alpine:3.20 gcr.io/iguazio/alpine:3.20
 
-docker pull swr.cn-north-4.myhuaweicloud.com/ddn-k8s/gcr.io/iguazio/alpine:3.14
+docker pull swr.cn-north-4.myhuaweicloud.com/ddn-k8s/gcr.io/iguazio/uhttpc:0.0.3-amd64
 docker tag swr.cn-north-4.myhuaweicloud.com/ddn-k8s/gcr.io/iguazio/uhttpc:0.0.3-amd64 gcr.io/iguazio/uhttpc:0.0.3-amd64
 
 #注意
@@ -112,22 +70,69 @@ temp01/Qazwsx123edc
 wget https://github.com/nuclio/nuclio/releases/download/1.15.9/nuctl-1.15.9-linux-amd64
 chmod +x nuctl-1.15.9-linux-amd64
 ln -sf $(pwd)/nuctl-1.15.9-linux-amd64 /usr/local/bin/nuctl
-
+# 安装buildx
 mkdir -p /usr/local/lib/docker/cli-plugins
 cp buildx-v0.33.0.linux-amd64 /usr/local/lib/docker/cli-plugins/docker-buildx
 chmod +x /usr/local/lib/docker/cli-plugins/docker-buildx
 docker buildx version
 
-chmod +x ./serverless/deploy_cpu.sh
+------------------------ 部署Serverless --------------------------------------------
+chmod +x ./deploy_cpu.sh
+./deploy_cpu.sh pytorch/facebookresearch/sam2/nuclio
+
 chmod +x ./serverless/deploy_cpu.sh
 ./serverless/deploy_cpu.sh serverless/pytorch/facebookresearch/sam/nuclio
 ./serverless/deploy_cpu.sh serverless/onnx/WongKinYiu/yolov7/nuclio
 ./serverless/deploy_cpu.sh serverless/onnx/ultralytics/yolo11/nuclio
 
-# 说明
+部署流程：
+1、deploy_cpu.sh（部署脚本，运维入口）
+作用：封装 nuclio 的 nuctl 命令，一键构建镜像 + 推镜像 + 部署到 Nuclio 平台
+内部做这些事：
+1. 读取当前目录的 function.yaml
+2. 调用 nuctl deploy，指定镜像仓库、平台（docker/k8s）、CPU 版本
+3. 构建 Docker 镜像，把 main.py / model_handler.py 打包进容器
+4. 部署函数到 Nuclio，生成 HTTP endpoint
+5. 部署成功后，CVAT 服务端会自动发现这个 serverless 函数，出现在 AI Tools 列表
+一句话：**你敲 ./deploy_cpu.sh，就是把这一套 Python 代码打包成 Nuclio 无服务器服务**。
+2、function.yaml（Nuclio 函数描述文件，核心配置）
+Nuclio 的清单文件，告诉 Nuclio 框架：怎么构建、入口在哪、运行时、环境变量、CVAT 元信息。
+3、main.py（Nuclio HTTP 入口层，胶水层）
+Nuclio Python runtime 强制要求两个固定函数：init_context、handler
+4、model_handler.py（模型推理核心层，纯业务）
+
+阶段 A：部署（管理员执行一次）
+./deploy_cpu.sh
+    ↓
+nuctl 读取 function.yaml
+    ↓
+打包 main.py + model_handler.py → 构建docker镜像
+    ↓
+部署到Nuclio，启动容器，执行 init_context()
+    ↓
+init_context() → 实例化 ModelHandler、加载权重（只加载一次！）
+    ↓
+Nuclio 开启HTTP服务，注册到CVAT
+
+阶段 B：标注时调用（用户在 CVAT 点 AI 自动标注）
+CVAT后端 → HTTP POST 图片+参数 → Nuclio服务endpoint
+    ↓
+Nuclio 路由到 main.py 的 handler(context, event)
+    ↓
+handler 解析event，取出图片二进制
+    ↓
+调用 context.user_data.model.infer(image_data) 【model_handler.py】
+    ↓
+model_handler 推理、后处理，返回标注结果
+    ↓
+handler 包装成CVAT JSON响应返回给CVAT后端
+    ↓
+CVAT后端渲染标注到UI
+
+
+# sam说明
 https://modelscope.cn/models/yatengLG/ISAT_with_segment_anything_checkpoints/summary
 https://github.com/facebookresearch/segment-anything / https://gitee.com/mirrors/segment-anything
-
 # 下载sam依赖
 pip3 download -d ./whl \
   --index-url https://pypi.tuna.tsinghua.edu.cn/simple \
@@ -138,11 +143,9 @@ pip3 download -d ./whl \
   torch torchvision torchaudio pycocotools matplotlib onnxruntime onnx opencv-python
 
 http://47.96.137.124:4200/diludata/3dtiles/sam_vit_h_4b8939.pth
-
 http://47.96.137.124:4200/diludata/3dtiles/segment-anything-main.zip
 
------------------------------------------------------------------
-
+------------------------生产环境部署-----------------------------------------
 conda create -n cvat python=3.10
 
 conda activate cvat
@@ -171,10 +174,19 @@ docker rmi -f $(docker images -q)
 # 清理所有构建缓存（彻底）
 docker builder prune -a -f
 
+------------------------- nuctl 相关命令 --------------------------------------
 nuctl get functions
-nuctl delete function pth-facebookresearch-sam-vit-h --force
 nuctl delete function onnx-wongkinyiu-yolov7 --force
 nuctl delete function onnx-ultralytics-yolo11 --force
+nuctl delete function pth-facebookresearch-sam-vit-h --force
+nuctl delete function pt-facebookresearch-sam2.1-hiera-small --force
+
+# 迁移
+nuctl export functions onnx-wongkinyiu-yolov7 -o yaml --platform local > onnx-wongkinyiu-yolov7.yaml
+cat onnx-wongkinyiu-yolov7.yaml | grep image
+docker save cvat.onnx.wongkinyiu.yolov7:latest -o cvat.onnx.wongkinyiu.yolov7.tar
+docker load -i cvat.onnx.wongkinyiu.yolov7.tar
+nuctl deploy --platform local --file onnx-wongkinyiu-yolov7.yaml
 
 -------------------功能说明------------------------------
 删除github、guide、support
@@ -201,24 +213,49 @@ docker-compose.dev.yml
 components/*
 上传到有docker编译环境的机器上
 8、运行以下命令，创建出对应前端镜像
-docker build -f Dockerfile.ui -t cvat/ui:v20261028 .
+docker build -f Dockerfile.ui -t cvat/ui:v20261109 .
 可选：
-docker save cvat/ui:v20260810 > cvat_ui_v20260810.tar
-docker load --input cvat_ui_v20260810.tar
+docker save cvat/sam2_agent:v2.81.0 > cvat_sam2_agent:v2.81.0.tar
+docker load --input cvat_sam2_agent_v2.81.0.tar
 9、停止当前服务
+docker-compose -f docker-compose.yml -f docker-compose.external_db.yml -f components/serverless/docker-compose.serverless.yml down --优先
 docker-compose -f docker-compose.yml -f docker-compose.external_db.yml -f docker-compose.dev.yml -f components/serverless/docker-compose.serverless.yml down
 docker-compose -f docker-compose.yml -f docker-compose.external_db.yml -f docker-compose.dev.yml -f components/serverless/docker-compose.serverless.yml down -v
 10、启动服务
 export CVAT_HOST=39.105.209.194
 export CVAT_POSTGRES_PASSWORD=diorszhang1987.
 export CVAT_VERSION=v2.80.0
+docker-compose -f docker-compose.yml -f docker-compose.external_db.yml -f components/serverless/docker-compose.serverless.yml up -d --优先
 docker-compose -f docker-compose.yml -f docker-compose.external_db.yml -f docker-compose.dev.yml -f components/serverless/docker-compose.serverless.yml up -d
 11、访问地址
 http://192.168.1.17:8080  /  http://39.105.209.194:4414
 admin/Superuser123456.
 temp01/Qazwsx123edc
 
+--------------------查看网速---------------------------------
+# 开启CRB源（EL9必须）
+dnf config-manager --set-enabled crb
+# 安装epel
+dnf install -y epel-release
+# 然后安装nload
+dnf install -y nload
+nload ens160 -u m
 
+--------------------使用官方提供的sam2---------------------------------
+docker pull cvat/sam2_agent:v2.81.0 
+https://hf-mirror.com/facebook/sam2.1-hiera-tiny/tree/main # 权重文件下载
+https://hf-mirror.com/facebook/sam2.1-hiera-small/tree/main
 
-docker save quay.io/nuclio/dashboard:1.16.3-amd64 > quay.io_nuclio_dashboard:1.16.3-amd64.tar
-docker load --input nginx-unprivileged:1.31.2-alpine3.23-slim.tar
+# 启动命令
+COMPOSE_PROFILES=gpu docker-compose -f docker-compose.yaml -f docker-compose.override-gpu.yaml up # GPU模式
+docker-compose up # CPU模式
+docker-compose up cvat-function-register
+
+# 注销（必须执行，清理 CVAT 上注册的 Function）
+docker-compose run --rm cvat-function-deregister
+# 彻底清理（注销之后，销毁卷）
+docker-compose down
+docker-compose down -v
+
+--------------------使用官方提供的sam3---------------------------------
+https://huggingface.co/Supbatomic/sam3.1

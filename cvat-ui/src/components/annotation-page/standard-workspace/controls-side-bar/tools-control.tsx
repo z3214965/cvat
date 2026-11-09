@@ -546,12 +546,12 @@ export class ToolsControlComponent extends React.PureComponent<Props, State> {
                 this.setState({ fetching: true });
 
                 await this.initializeOpenCV();
+
                 const response = await core.lambda.call(
                     jobInstance.taskId,
                     interactor,
                     { ...data, type: 'interact', job: jobInstance.id },
-                ) as InteractorResults;
-
+                ) as InteractorResults | InteractorResults['shapes'];
                 if (this.interaction.id !== interactionId || this.interaction.isAborted) {
                     // new interaction session or the session is aborted
                     return;
@@ -559,7 +559,8 @@ export class ToolsControlComponent extends React.PureComponent<Props, State> {
 
                 const latestResponse: ToolsControlComponent['interaction']['latestResponse'] = [];
                 let showConfidenceControl = false;
-                for (const item of response.shapes) {
+                const items = Array.isArray(response) ? response : response.shapes;  // zyy
+                for (const item of items) {
                     if (item.type !== ShapeType.MASK) {
                         continue;
                     }
@@ -1541,7 +1542,7 @@ export class ToolsControlComponent extends React.PureComponent<Props, State> {
                     onChange={(key) => this.setState({ activeTab: key as 'interactors' | 'detectors' | 'trackers' })}
                     items={[{
                         key: 'interactors',
-                        label: '提示标注',
+                        label: '交互标注',
                         children: this.renderInteractorBlock(),
                     }, {
                         key: 'detectors',

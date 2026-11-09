@@ -46,7 +46,7 @@ const errorToMessage = (error: unknown): string => {
     }
 
     console.error(error);
-    return 'Unknown error, please check console';
+    return '未知错误，请查看控制台';
 };
 
 // eslint-disable-next-line no-restricted-globals
@@ -67,7 +67,7 @@ if ((self as any).importScripts) {
         } else if (!decoder) {
             postMessage({
                 action: e.data.action,
-                error: 'Worker was not initialized',
+                error: 'Worker未被初始化',
             });
         } else if (e.data.action === WorkerAction.DECODE) {
             const body = e.data.payload as DecodeBody;

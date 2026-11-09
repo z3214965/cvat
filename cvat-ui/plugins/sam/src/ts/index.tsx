@@ -117,7 +117,7 @@ function modelData({
 
 const samPlugin: SAMPlugin = {
     name: 'Segment Anything',
-    description: '处理 SAM 无服务函数的非默认输出',
+    description: '处理SAM无服务函数的非默认输出',
     cvat: {
         jobs: {
             get: {
@@ -170,7 +170,7 @@ const samPlugin: SAMPlugin = {
                                 samPlugin.data.worker.onmessage = (e: MessageEvent) => {
                                     if (e.data.action !== WorkerAction.INIT) {
                                         reject(new Error(
-                                            `Caught unexpected action response from worker: ${e.data.action}`,
+                                            `从工作线程收到非预期的动作响应：${e.data.action}`,
                                         ));
                                     }
 
@@ -178,7 +178,7 @@ const samPlugin: SAMPlugin = {
                                         samPlugin.data.initialized = true;
                                         resolvePromise();
                                     } else {
-                                        reject(new Error(`SAM worker was not initialized. ${e.data.error}`));
+                                        reject(new Error(`SAM工作线程未初始化。${e.data.error}`));
                                     }
                                 };
                             } else {
@@ -219,7 +219,7 @@ const samPlugin: SAMPlugin = {
                         )) as Job;
 
                         if (!job) {
-                            throw new Error('Could not find a job corresponding to the request');
+                            throw new Error('未能找到符合请求的作业');
                         }
 
                         plugin.data.jobs = {
@@ -281,8 +281,8 @@ const samPlugin: SAMPlugin = {
 
                                 plugin.data.worker.onmessage = ((e) => {
                                     if (e.data.action !== WorkerAction.DECODE) {
-                                        const msg = 'Caught unexpected action response from worker: ' +
-                                                `${e.data.action}, while "${WorkerAction.DECODE}" expected`;
+                                        const msg = '从工作线程收到非预期的动作响应：' +
+                                                `${e.data.action}，当前期望收到的是 "${WorkerAction.DECODE}"`;
                                         reject(new Error(msg));
                                     }
 
@@ -319,7 +319,7 @@ const samPlugin: SAMPlugin = {
                                             }),
                                         } as InteractorResults);
                                     } else {
-                                        reject(new Error(`Decoder error. ${e.data.error}`));
+                                        reject(new Error(`解码器错误。${e.data.error}`));
                                     }
                                 });
 

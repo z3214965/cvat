@@ -1,0 +1,61 @@
+# CVAT SAM2 Agent compose
+# Image: cvat/sam2_agent:v2.81.0 (local)
+# Docs: https://docs.cvat.ai/docs/guides/compose-agents-userguide/
+name: cvat-sam2-agent
+
+services:
+  agent:
+    image: cvat/sam2_agent:v2.81.0
+    restart: "no"
+    profiles: ["cpu", "gpu"]
+    environment:
+      CVAT_BASE_URL: https://app.cvat.ai
+      CVAT_ACCESS_TOKEN: owhi3URK.QJeRhXeUdLCJytIZuNiMEGPA2k6unVNH
+      FUNCTION_NAME: SAM2-Hiera-Tiny-Local
+      IMAGE_URL: cvat/sam2_agent:v2.81.0
+      COMPOSE_PROFILES: cpu
+      AGENTS_COUNT: 1
+      ORG_SLUG: ""
+      MODEL_CONFIG_PARAMS: "-p model_id=str:facebook/sam2.1-hiera-tiny -p device=str:cpu"
+    volumes:
+      - ./sam2-data:/shared
+      # 离线权重挂载示例，按需打开
+      # - /project/cvat/v20261028/serverless/pytorch/facebookresearch/sam2/nuclio/sam2.1_hiera_tiny:/models/sam2.1_hiera_tiny:ro
+    depends_on:
+      - cvat-function-register
+
+  cvat-function-register:
+    image: cvat/sam2_agent:v2.81.0
+    restart: "no"
+    profiles: ["cpu", "gpu"]
+    environment:
+      CVAT_BASE_URL: https://app.cvat.ai
+      CVAT_ACCESS_TOKEN: owhi3URK.QJeRhXeUdLCJytIZuNiMEGPA2k6unVNH
+      FUNCTION_NAME: SAM2-Hiera-Tiny-Local
+      IMAGE_URL: cvat/sam2_agent:v2.81.0
+      COMPOSE_PROFILES: cpu
+      AGENTS_COUNT: 1
+      ORG_SLUG: ""
+      MODEL_CONFIG_PARAMS: "-p model_id=str:facebook/sam2.1-hiera-tiny -p device=str:cpu"
+    volumes:
+      - ./sam2-data:/shared
+      # - /project/cvat/v20261028/serverless/pytorch/facebookresearch/sam2/nuclio/sam2.1_hiera_tiny:/models/sam2.1_hiera_tiny:ro
+    command: ["cvat-function-register"]
+
+  cvat-function-deregister:
+    image: cvat/sam2_agent:v2.81.0
+    restart: "no"
+    profiles: ["cpu", "gpu"]
+    environment:
+      CVAT_BASE_URL: https://app.cvat.ai
+      CVAT_ACCESS_TOKEN: owhi3URK.QJeRhXeUdLCJytIZuNiMEGPA2k6unVNH
+      FUNCTION_NAME: SAM2-Hiera-Tiny-Local
+      IMAGE_URL: cvat/sam2_agent:v2.81.0
+      COMPOSE_PROFILES: cpu
+      AGENTS_COUNT: 1
+      ORG_SLUG: ""
+      MODEL_CONFIG_PARAMS: "-p model_id=str:facebook/sam2.1-hiera-tiny -p device=str:cpu"
+    volumes:
+      - ./sam2-data:/shared
+      # - /project/cvat/v20261028/serverless/pytorch/facebookresearch/sam2/nuclio/sam2.1_hiera_tiny:/models/sam2.1_hiera_tiny:ro
+    command: ["cvat-function-deregister"]

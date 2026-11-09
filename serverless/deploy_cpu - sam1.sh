@@ -25,8 +25,10 @@ do
 
     echo "Deploying $func_rel_path function..."
 	# 挂载成功后，会移除/opt/nuclio/sam已有内容，比如下载segment-anything-main.zip等
-    nuctl deploy --project-name cvat --path "$func_root" \
-        --file "$func_config" --platform local \
+    nuctl deploy --project-name cvat \
+        --path "$func_root" \
+        --file "$func_config" \
+        --platform local \
         --env CVAT_FUNCTIONS_REDIS_HOST=cvat_redis_ondisk \
         --env CVAT_FUNCTIONS_REDIS_PORT=6666 \
         --platform-config '{"attributes": {"network": "cvat_cvat"}}' \

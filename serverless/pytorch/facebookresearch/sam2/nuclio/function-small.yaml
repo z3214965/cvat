@@ -1,0 +1,86 @@
+# Copyright (C) CVAT.ai Corporation
+#
+# SPDX-License-Identifier: MIT
+
+metadata:
+  name: pt-facebookresearch-sam2.1-hiera-small
+  namespace: cvat
+  annotations:
+    name: sam2.1-small
+    version: 2
+    type: interactor
+    spec:
+    min_pos_points: 0
+    min_neg_points: 0
+    startswith_box_optional: true
+    # animated_gif: https://raw.githubusercontent.com/cvat-ai/cvat/develop/site/content/en/images/hrnet_example.gif
+    animated_gif: http://47.96.137.124:4200/diludata/3dtiles/hrnet_example.gif
+    help_message: 该交互工具支持通过至少一个正向点和任意数量负向点，生成物体的掩码
+
+spec:
+  description: 使用sam2.1-hiera-small进行交互式对象分割
+  runtime: 'python:3.10'
+  handler: main:handler
+  eventTimeout: 180s
+  env:
+    - name: PYTHONPATH
+      value: /opt/nuclio/sam2
+
+  # noBaseImagePull: true # 强制禁用拉取基础镜像
+
+  build:
+    image: cvat.pt.facebookresearch.sam2.1.hiera.small
+    baseImage: ubuntu:22.04
+
+    directives:
+      preCopy:
+        # disable interactive frontend
+        - kind: ENV
+          value: DEBIAN_FRONTEND=noninteractive
+        - kind: WORKDIR
+          value: /opt/nuclio
+        # ========== 换成阿里云Ubuntu源 ==========
+        - kind: RUN
+          value: sed -i 's@archive.ubuntu.com@mirrors.aliyun.com@g' /etc/apt/sources.list
+        # ========== install basic deps ==========
+        # Ubuntu 20.04 python3.8、 Ubuntu 22.04 python3.10、 Ubuntu 24.04 python3.12
+        # ubuntu:22.04 基础镜像里只带 python3，默认不带 pip3
+        # ffmpeg libsm6 libxext6 是 opencv 运行必需的底层库
+        - kind: RUN
+          value: apt-get update && apt-get -y install curl git python3 python3-pip python-is-python3 ffmpeg libsm6 libxext6 unzip && rm -rf /var/lib/apt/lists/*
+        # ========== install 运行脚本 deps ==========
+        - kind: RUN
+          value: pip3 install --no-cache-dir torch torchvision torchaudio pycocotools cvat-cli transformers Pillow -i https://pypi.tuna.tsinghua.edu.cn/simple --default-timeout=1000
+        # ========== install sam2 code ==========
+        # 方式一
+        # - kind: RUN
+        #   value: pip3 install git+https://github.com/facebookresearch/segment-anything.git --no-cache-dir
+        # 方式二
+        # - kind: RUN
+        #   value: curl -O http://47.96.137.124:4200/diludata/3dtiles/sam2.1.zip
+        # - kind: RUN
+          # 把当前目录里的Python项目(以可编辑模式)安装到镜像的Python全局环境中(/usr/local/lib/python3.10/dist-packages/sam2)。这样代码里的 import sam2 等导入可以正常工作；
+          # pip3 install -e . 通常不会把源码复制一份到 site-packages，而是让Python指向这份源码。项目声明的安装依赖也会一并处理。
+        #   value: unzip -q sam2.1.zip && cd sam2.1 && pip3 install . -i https://pypi.tuna.tsinghua.edu.cn/simple --no-cache-dir
+        # ========== download sam2 weights ==========
+        # 在线下载
+        # - kind: RUN
+        #   value: curl -o /opt/nuclio/sam2/sam2.1_hiera_small.pt http://47.96.137.124:4200/diludata/3dtiles/sam2.1_hiera_small.pt
+        # 离线拷贝
+        # 通过--volume挂载/project/cvat/code/software/sam2/sam2.1_hiera_small.pth
+
+  triggers:
+    myHttpTrigger:
+      numWorkers: 2
+      kind: 'http'
+      workerAvailabilityTimeoutMilliseconds: 10000
+      attributes:
+        maxRequestBodySize: 33554432 # 32MB
+        port: 32773
+
+  platform:
+    attributes:
+      restartPolicy:
+        name: always
+        maximumRetryCount: 3
+      mountMode: volume
