@@ -82,4 +82,4 @@ cvat-ui/dist
 **/!.yarn/sdks
 **/!.yarn/versions
 
-software/*
+software/segment-anything-main.zip
