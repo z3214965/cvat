@@ -43,7 +43,7 @@ spec:
         - kind: RUN
           value: sed -i 's@archive.ubuntu.com@mirrors.aliyun.com@g' /etc/apt/sources.list
         # ========== install basic deps ==========
-        # Ubuntu 20.04 python3.8、 Ubuntu 22.04 python3.10、 Ubuntu 24.04 python3.12
+        # Ubuntu 20.04 python3.8、 Ubuntu 22.04 python3.10、 Ubuntu 24.04 python3.12、 Ubuntu 26.04 python3.14
         # ubuntu:22.04 基础镜像里只带 python3，默认不带 pip3
         # ffmpeg libsm6 libxext6 是 opencv 运行必需的底层库
         - kind: RUN
